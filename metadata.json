@@ -1,0 +1,6 @@
+{
+  "name": "Fintrack AI",
+  "description": "Personal expense tracker unifying UPI apps, offline cash expenses, AI bill receipt scanning, weekly/monthly analytics, and smart budgeting advice.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

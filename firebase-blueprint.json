@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly scoped workspace preferences and monthly budget goal for a Fintrack AI user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Overall monthly spending target in INR."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"],
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "monthlyBudget", "currency", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for the user's email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "UpiAccount": {
+      "title": "UpiAccount",
+      "description": "Connected UPI app or payment handle tracked inside Fintrack AI.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["GPay", "PhonePe", "Paytm", "BHIM", "Amazon Pay", "CRED", "Offline Cash", "Card"],
+          "maxLength": 32
+        },
+        "upiHandle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "provider", "upiHandle", "bankName", "connected", "lastSyncedAt", "createdAt", "updatedAt"]
+    },
+    "ExpenseTransaction": {
+      "title": "ExpenseTransaction",
+      "description": "Individual UPI, offline cash, card, or receipt-scanned expense transaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "merchant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Food & Dining",
+            "Groceries",
+            "Transport & Fuel",
+            "Bills & Utilities",
+            "Shopping",
+            "Entertainment",
+            "Health & Pharmacy",
+            "Travel",
+            "Education",
+            "Rent & Housing",
+            "Transfers",
+            "Other"
+          ],
+          "maxLength": 40
+        },
+        "paymentChannel": {
+          "type": "string",
+          "enum": ["UPI", "Offline Cash", "Card", "Receipt Scan"],
+          "maxLength": 24
+        },
+        "upiApp": {
+          "type": "string",
+          "enum": ["GPay", "PhonePe", "Paytm", "BHIM", "Amazon Pay", "CRED", "Cash", "Card", "Other"],
+          "maxLength": 24
+        },
+        "upiRefId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "source": {
+          "type": "string",
+          "enum": ["upi_sync", "offline_manual", "receipt_scan", "statement_import"],
+          "maxLength": 32
+        },
+        "lineItems": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "merchant",
+        "amount",
+        "category",
+        "paymentChannel",
+        "upiApp",
+        "upiRefId",
+        "date",
+        "notes",
+        "source",
+        "lineItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryBudget": {
+      "title": "CategoryBudget",
+      "description": "Monthly spending cap for a specific expense category.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Food & Dining",
+            "Groceries",
+            "Transport & Fuel",
+            "Bills & Utilities",
+            "Shopping",
+            "Entertainment",
+            "Health & Pharmacy",
+            "Travel",
+            "Education",
+            "Rent & Housing",
+            "Transfers",
+            "Other"
+          ],
+          "maxLength": 40
+        },
+        "monthlyLimit": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "category", "monthlyLimit", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace preferences and overall monthly budget."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII storage for user email."
+    },
+    "/users/{userId}/upiAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/UpiAccount" },
+      "description": "Connected UPI apps and payment methods owned by the user."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/ExpenseTransaction" },
+      "description": "Unified UPI, offline cash, and receipt-scanned expense records."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/CategoryBudget" },
+      "description": "Category-level monthly budget thresholds."
+    }
+  }
+}

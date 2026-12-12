@@ -1,0 +1,218 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() <= 40 && cat in [
+        'Food & Dining',
+        'Groceries',
+        'Transport & Fuel',
+        'Bills & Utilities',
+        'Shopping',
+        'Entertainment',
+        'Health & Pharmacy',
+        'Travel',
+        'Education',
+        'Rent & Housing',
+        'Transfers',
+        'Other'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'monthlyBudget', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'monthlyBudget', 'currency', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.monthlyBudget is number && data.monthlyBudget > 0 && data.monthlyBudget <= 100000000
+        && data.currency == 'INR'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpiAccount(data) {
+      return data.keys().hasAll(['ownerId', 'provider', 'upiHandle', 'bankName', 'connected', 'lastSyncedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'provider', 'upiHandle', 'bankName', 'connected', 'lastSyncedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.provider is string && data.provider.size() <= 32
+        && data.provider in ['GPay', 'PhonePe', 'Paytm', 'BHIM', 'Amazon Pay', 'CRED', 'Offline Cash', 'Card']
+        && data.upiHandle is string && data.upiHandle.size() >= 2 && data.upiHandle.size() <= 100
+        && data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 80
+        && data.connected is bool
+        && data.lastSyncedAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'ownerId', 'merchant', 'amount', 'category', 'paymentChannel',
+        'upiApp', 'upiRefId', 'date', 'notes', 'source', 'lineItems', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'ownerId', 'merchant', 'amount', 'category', 'paymentChannel',
+          'upiApp', 'upiRefId', 'date', 'notes', 'source', 'lineItems', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.merchant is string && data.merchant.size() >= 1 && data.merchant.size() <= 120
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && isValidCategory(data.category)
+        && data.paymentChannel is string && data.paymentChannel.size() <= 24
+        && data.paymentChannel in ['UPI', 'Offline Cash', 'Card', 'Receipt Scan']
+        && data.upiApp is string && data.upiApp.size() <= 24
+        && data.upiApp in ['GPay', 'PhonePe', 'Paytm', 'BHIM', 'Amazon Pay', 'CRED', 'Cash', 'Card', 'Other']
+        && data.upiRefId is string && data.upiRefId.size() <= 80
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.notes is string && data.notes.size() <= 300
+        && data.source is string && data.source.size() <= 32
+        && data.source in ['upi_sync', 'offline_manual', 'receipt_scan', 'statement_import']
+        && data.lineItems is list && data.lineItems.size() <= 15
+        && (data.lineItems.size() == 0 || (data.lineItems[0] is string && data.lineItems[0].size() <= 140))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['ownerId', 'category', 'monthlyLimit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'category', 'monthlyLimit', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidCategory(data.category)
+        && data.monthlyLimit is number && data.monthlyLimit > 0 && data.monthlyLimit <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBudget', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'monthlyBudget', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(docId) && docId == 'profile'
+          && isValidPrivateInfo(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(docId) && docId == 'profile'
+          && isValidPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /upiAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(accountId)
+          && isValidUpiAccount(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(accountId)
+          && isValidUpiAccount(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSyncedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastSyncedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['upiHandle', 'bankName', 'connected', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(transactionId)
+          && isValidTransaction(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(transactionId)
+          && isValidTransaction(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['merchant', 'amount', 'category', 'paymentChannel', 'upiApp', 'date', 'notes', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(budgetId)
+          && isValidBudget(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(budgetId)
+          && isValidBudget(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['monthlyLimit', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+    }
+  }
+}
